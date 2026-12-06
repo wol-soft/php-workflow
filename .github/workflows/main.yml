@@ -5,9 +5,14 @@ on: [push, pull_request]
 jobs:
   tests:
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
     strategy:
       matrix:
-        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
 
     name: PHP ${{ matrix.php }} tests
     steps:
@@ -23,15 +28,15 @@ jobs:
       - name: Install dependencies
         run: composer install
 
-      - name: Prepare codeclimate test reporter
-        if: ${{ matrix.php == '8.0' }}
-        run: |
-          curl -L https://codeclimate.com/downloads/test-reporter/test-reporter-latest-linux-amd64 > ./cc-test-reporter
-          chmod +x ./cc-test-reporter
-          ./cc-test-reporter before-build
-
       - name: Execute tests
         run: XDEBUG_MODE=coverage ./vendor/bin/phpunit --coverage-clover=build/logs/clover.xml --testdox
+
+      - name: Upload coverage to Qlty
+        if: ${{ matrix.php == '8.0' }}
+        uses: qltysh/qlty-action/coverage@v2
+        with:
+          oidc: true
+          files: build/logs/clover.xml
 
       - name: Upload the reports to coveralls.io
         if: ${{ matrix.php == '8.0' }}
@@ -40,9 +45,3 @@ jobs:
           php-coveralls -v
         env:
           COVERALLS_REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload the reports to codeclimate
-        if: ${{ matrix.php == '8.0' }}
-        run: sudo ./cc-test-reporter after-build -r $CC_TEST_REPORTER_ID
-        env:
-          CC_TEST_REPORTER_ID: 2d364fb3d1b91ff1946425afbdc5bb1eb7dad8e02454cbd92cbb1a8fb661a439
